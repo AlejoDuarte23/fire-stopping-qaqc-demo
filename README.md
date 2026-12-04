@@ -1,3 +1,7 @@
+![Fire Stopping Agent penetration review with a wall and pipe highlighted in the Revit viewer](images/penetration-review.png)
+
+![Fire Stopping Agent near-miss comparison at 25 mm and 10 mm with a saved pair highlighted](images/near-miss-review.png)
+
 # Fire-stopping QA/QC demo package
 
 The VIKTOR inspection app, the Revit model, and the Autodesk Platform Services (APS) Design Automation bundle.
