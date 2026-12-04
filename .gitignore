@@ -1,0 +1,11 @@
+.env
+.env.*
+.DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+bin/
+obj/
+runs/
+/bundles/FirestopDA.bundle/

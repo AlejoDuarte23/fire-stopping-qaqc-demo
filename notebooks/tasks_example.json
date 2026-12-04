@@ -1,0 +1,8 @@
+{
+  "calls": [
+    {"tool": "get_model_info"},
+    {"tool": "summarize_parameter", "args": {"category": "Walls", "parameter": "Fire Rating", "group_by": "type"}},
+    {"tool": "find_penetrations", "args": {"rated_only": true, "tolerance_mm": 25, "brief": true}},
+    {"tool": "find_penetrations", "args": {"rated_only": true, "tolerance_mm": 10, "classes": ["near_miss", "grazing"], "brief": true}}
+  ]
+}

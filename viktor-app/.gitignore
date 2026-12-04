@@ -1,0 +1,9 @@
+.env
+bin/
+obj/
+dist/
+runs/
+*.rvt
+.ipynb_checkpoints/
+__pycache__/
+.venv/

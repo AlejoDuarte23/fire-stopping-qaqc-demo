@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fire Stopping Agent | Model Viewer</title>
+  <link rel="stylesheet" href="https://developer.api.autodesk.com/modelderivative/v2/viewers/7.*/style.min.css">
+  <style>
+    :root { font: 14px/1.45 system-ui, sans-serif; color: #18242c; background: #fff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; display: grid; grid-template-rows: minmax(250px, 1fr) auto; height: 100dvh; }
+    #scene { position: relative; overflow: hidden; }
+    #overlay { position: absolute; z-index: 2; top: 12px; left: 12px; max-width: calc(100% - 24px); }
+    #status, #focus-controls { width: fit-content; margin: 0 0 6px; padding: 8px 12px;
+      background: #fff; border: 1px solid #d5dde2; border-radius: 6px; }
+    #focus-controls, #legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    #status[hidden], #focus-controls[hidden], #findings[hidden] { display: none; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-item::before { content: ""; width: 11px; height: 11px; border-radius: 3px;
+      background: var(--swatch); border: 1px solid #83929b; }
+    #findings { max-height: 33vh; overflow: auto; border-top: 1px solid #d5dde2; }
+    summary { padding: 10px 14px; font-weight: 600; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 7px 14px; border-top: 1px solid #edf0f2; vertical-align: top; }
+    th { background: #f4f6f7; position: sticky; top: 0; }
+    button { font: inherit; color: #065e65; background: #eaf5f4; border: 1px solid #aacdca;
+      border-radius: 5px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+    button:disabled { opacity: .55; cursor: default; }
+    button[aria-pressed="true"] { background: #07666c; color: #fff; }
+  </style>
+  <script defer src="https://developer.api.autodesk.com/modelderivative/v2/viewers/7.*/viewer3D.min.js"></script>
+</head>
+<body>
+  <div id="scene" aria-label="3D Revit model">
+    <div id="overlay">
+      <p id="status" role="status">Loading the APS model…</p>
+      <div id="focus-controls" hidden>
+        <div id="legend" aria-label="Highlight colors"></div>
+        <button id="clear-highlight" type="button">Clear highlight</button>
+      </div>
+    </div>
+  </div>
+  <details id="findings" open hidden>
+    <summary id="finding-count">Findings</summary>
+    <table aria-label="Fire-stopping findings">
+      <thead><tr><th scope="col">Severity</th><th scope="col">Finding</th><th scope="col">Penetration ID</th><th scope="col">Model</th></tr></thead>
+      <tbody id="finding-rows"></tbody>
+    </table>
+  </details>
+  <script type="application/json" id="viewer-data">__VIEWER_DATA__</script>
+  <script>
+    const data = JSON.parse(document.getElementById("viewer-data").textContent);
+    const status = document.getElementById("status");
+    const controls = document.getElementById("focus-controls");
+    const legend = document.getElementById("legend");
+    const buttons = [];
+    const colors = new Map([
+      ["host", { label: "Host", hex: "#ff6b1a", rgb: [1, 0.42, 0.10] }],
+      ["penetrant", { label: "Pipe or duct", hex: "#00c8ed", rgb: [0, 0.78, 0.93] }],
+      ["other", { label: "Other element", hex: "#9b72ee", rgb: [0.61, 0.45, 0.93] }],
+    ]);
+    let viewer;
+    let model;
+    let mappingPromise;
+    let selectionVersion = 0;
+    let activeButton;
+    let originalGhosting;
+    const tokenExpires = Date.now() + (data.token?.expires_in ?? 0) * 1000;
+
+    function showStatus(message = "") {
+      status.textContent = message;
+      status.hidden = !message;
+    }
+
+    function externalMapping() {
+      mappingPromise ??= new Promise((resolve, reject) => model.getExternalIdMapping(resolve, reject))
+        .then(mapping => new Map(Object.entries(mapping).map(([uid, dbId]) => [uid.toLowerCase(), dbId])))
+        .catch(() => new Map());
+      return mappingPromise;
+    }
+
+    function clearHighlight() {
+      ++selectionVersion;
+      if (!activeButton) return;
+      viewer.clearThemingColors(model);
+      viewer.isolate([], model);
+      if (!originalGhosting) viewer.setGhosting(false);
+      activeButton.setAttribute("aria-pressed", "false");
+      activeButton = undefined;
+      controls.hidden = true;
+      showStatus();
+    }
+
+    function showLegend(roles) {
+      legend.replaceChildren();
+      for (const [role, color] of colors) {
+        if (!roles.has(role)) continue;
+        const item = document.createElement("span");
+        item.className = "legend-item";
+        item.style.setProperty("--swatch", color.hex);
+        item.textContent = color.label;
+        legend.append(item);
+      }
+      controls.hidden = false;
+    }
+
+    async function highlight(finding, button) {
+      if (activeButton === button) return clearHighlight();
+      const version = ++selectionVersion;
+      const externalIds = await externalMapping();
+      if (version !== selectionVersion) return;
+      const elements = new Map();
+      for (const element of finding.elements) {
+        const id = externalIds.get(element.external_id.toLowerCase()) ?? element.db_id;
+        if (Number.isInteger(id)) elements.set(id, colors.has(element.role) ? element.role : "other");
+      }
+      const ids = [...elements.keys()];
+      if (!ids.length) {
+        clearHighlight();
+        return showStatus("These elements are unavailable in this 3D view.");
+      }
+      if (!activeButton) {
+        originalGhosting = viewer.getPreferences().get("ghosting");
+        if (!originalGhosting) viewer.setGhosting(true);
+      }
+      activeButton?.setAttribute("aria-pressed", "false");
+      activeButton = button;
+      activeButton.setAttribute("aria-pressed", "true");
+      if (viewer.getSelection().length) viewer.clearSelection();
+      viewer.clearThemingColors(model);
+      viewer.isolate(ids, model);
+      const Vector4 = window.THREE?.Vector4 ?? Autodesk.Viewing.Scene.Vector4;
+      for (const [id, role] of elements) {
+        viewer.setThemingColor(id, new Vector4(...colors.get(role).rgb, 1), model, true);
+      }
+      viewer.fitToView(ids, model, true);
+      showLegend(new Set(elements.values()));
+      const selected = ids.length === 1 ? "1 element highlighted" : `${ids.length} elements highlighted`;
+      showStatus(`${selected}. Rest of model faded.`);
+    }
+
+    function addFindings() {
+      if (!data.findings.length) return;
+      document.getElementById("findings").hidden = false;
+      document.getElementById("finding-count").textContent = `Findings (${data.findings.length})`;
+      const rows = document.getElementById("finding-rows");
+      for (const finding of data.findings) {
+        const row = rows.insertRow();
+        row.insertCell().textContent = finding.severity;
+        row.insertCell().textContent = finding.reason;
+        row.insertCell().textContent = finding.penetration_id ?? "";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.disabled = true;
+        button.textContent = "Highlight";
+        button.setAttribute("aria-pressed", "false");
+        button.addEventListener("click", () => highlight(finding, button));
+        row.insertCell().append(button);
+        buttons.push(button);
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      addFindings();
+      document.getElementById("clear-highlight").addEventListener("click", clearHighlight);
+      if (data.error) return showStatus(data.error);
+      if (!window.Autodesk?.Viewing) return showStatus("Could not load the Autodesk Viewer library.");
+      const viewing = Autodesk.Viewing;
+      viewing.Initializer({
+        env: "AutodeskProduction2",
+        api: "streamingV2",
+        useCookie: false,
+        disableAnalytics: true,
+        getAccessToken(callback) {
+          const remaining = Math.floor((tokenExpires - Date.now()) / 1000);
+          if (remaining <= 60) return showStatus("The Viewer session expired. Refresh the Model view.");
+          callback(data.token.access_token, remaining);
+        },
+      }, () => {
+        viewer = new viewing.GuiViewer3D(document.getElementById("scene"));
+        if (viewer.start() !== 0) return showStatus("Could not start the Autodesk Viewer. Check WebGL.");
+        viewing.Document.load(`urn:${data.urn}`, async document => {
+          try {
+            const node = document.getRoot().findByGuid(data.view_guid);
+            if (!node) return showStatus("The translated 3D view is unavailable.");
+            model = await viewer.loadDocumentNode(document, node);
+            await viewer.waitForLoadDone({ onlyModels: [model], textures: false });
+            for (const button of buttons) button.disabled = false;
+            showStatus();
+          } catch {
+            showStatus("Could not load the translated model.");
+          }
+        }, () => showStatus("Could not open the APS model. Refresh the Model view."));
+      });
+    });
+
+    window.addEventListener("pagehide", () => viewer?.finish());
+  </script>
+</body>
+</html>

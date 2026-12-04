@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0" AutodeskProduct="Revit" ProductType="Application"
+                    Name="FirestopDA" AppVersion="0.1.0" Description="Read-only fire-stopping QA/QC toolkit: tools selected by tasks.json, results in result.json">
+  <CompanyDetails Name="VIKTOR" />
+  <Components>
+    <RuntimeRequirements OS="Win64" Platform="Revit" SeriesMin="R2027" SeriesMax="R2027" />
+    <ComponentEntry AppName="FirestopDA" ModuleName="./Contents/FirestopDA.addin" AppDescription="FirestopDA" LoadOnCommandInvocation="False" LoadOnRevitStartup="True" />
+  </Components>
+</ApplicationPackage>

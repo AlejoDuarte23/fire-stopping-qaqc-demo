@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Revit 2027 runs on .NET 10. Change RevitYear + TargetFramework together for other versions. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RevitYear>2027</RevitYear>
+    <RevitDir>C:\Program Files\Autodesk\Revit $(RevitYear)</RevitDir>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Version>0.1.0</Version>
+    <!-- RevitAPI references newer framework assemblies than the ref pack; harmless at runtime -->
+    <MSBuildWarningsAsMessages>MSB3277</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Provided by Revit / Design Automation at runtime: never copied into the bundle -->
+    <Reference Include="RevitAPI">
+      <HintPath>$(RevitDir)\RevitAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <PackageReference Include="Autodesk.Forge.DesignAutomation.Revit" Version="$(RevitYear).0.0">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

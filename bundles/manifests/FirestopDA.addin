@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="DBApplication">
+    <Name>FirestopDA</Name>
+    <Assembly>.\FirestopDA.dll</Assembly>
+    <FullClassName>FirestopDA.App</FullClassName>
+    <AddInId>91c8e48f-ffda-45ce-867a-494fea912743</AddInId>
+    <VendorId>VKT</VendorId>
+    <VendorDescription>VIKTOR</VendorDescription>
+  </AddIn>
+</RevitAddIns>
